@@ -1,47 +1,88 @@
-# 🏎️ F1 Telemetry API
+# 🏎️ F1 Telemetry Platform
 
-Uma API RESTful desenvolvida em **C# .NET 8** para consolidar dados de telemetria da Fórmula 1, focada em demonstrar boas práticas de Arquitetura Limpa e uma **Pirâmide de Testes** rigorosa.
+Plataforma full-stack de telemetria de Fórmula 1 desenvolvida com **C# .NET 8** (Clean Architecture) e **Angular 22**, combinando ingestão assíncrona em tempo real (RabbitMQ + SignalR), cache distribuído (Redis), persistência relacional (PostgreSQL + EF Core) e uma pirâmide de testes automatizados com **Testcontainers**.
 
-![CI Status](https://github.com/SEU-USUARIO/F1Telemetry/actions/workflows/ci.yml/badge.svg)
+![CI Status](https://github.com/EndersonLcs/F1TelemetryAPI/actions/workflows/ci.yml/badge.svg)
 
-## O Desafio de Engenharia
+## Arquitetura
 
-O foco deste projeto não é apenas entregar dados, mas demonstrar domínio sobre **orquestração de dependências em testes automatizados**. 
-Através do uso de **Testcontainers**, a suíte de testes de integração provisiona instâncias efêmeras do PostgreSQL via Docker, aplica as migrações via Entity Framework Core, executa as validações contra o banco de dados real e destrói os contêineres ao final da execução. Isso garante zero dependência de infraestrutura local e evita o uso de bancos em memória (que mascaram comportamentos do SQL real).
+```text
+F1Telemetry.IngestionWorker ──► RabbitMQ (f1_laptimes_queue)
+                                        │
+                                        ▼
+                           F1Telemetry.API (Consumer)
+                            ├──► PostgreSQL (EF Core)
+                            ├──► Redis (invalidação/cache)
+                            └──► SignalR (/hubs/telemetry) ──► f1-telemetry-web (Angular)
+```
 
-## Tecnologias e Padrões
-* **Backend:** C# .NET 8, ASP.NET Core Web API
-* **Persistência:** PostgreSQL, Entity Framework Core (Code-First)
-* **Arquitetura:** Clean Architecture (Domain, Application, Infrastructure, API)
-* **Testes de Unidade:** xUnit, Moq, FluentAssertions
-* **Testes de Integração:** Testcontainers (PostgreSQL)
-* **DevOps / Infra:** Docker, Docker Compose, GitHub Actions (CI)
+* **`F1Telemetry.Domain`**: Entidades (`Season`, `GrandPrix`, `Session`, `Driver`, `LapTime`, `PitStop`) e interfaces de repositório.
+* **`F1Telemetry.Application`**: DTOs e mapeamentos (`LapTimeDto`, `SeasonDto`, `GrandPrixDto`, `SessionDto`).
+* **`F1Telemetry.Infrastructure`**: `F1TelemetryDbContext`, migrations Code-First e repositórios EF Core.
+* **`F1Telemetry.API`**: Controllers REST (`api/v1`), SignalR Hub (`F1TelemetryHub`) e consumidor assíncrono do RabbitMQ (`LapTimeConsumerService`).
+* **`F1Telemetry.IngestionWorker`**: Worker de simulação/ingestão que publica voltas na fila RabbitMQ.
+* **`F1Telemetry.Tests`**: Testes unitários (xUnit, Moq, FluentAssertions) e de integração com banco real via Testcontainers (PostgreSQL 16).
+* **`f1-telemetry-web`**: Dashboard Pit Wall em Angular 22 com SignalR e testes unitários em Vitest.
+
+## Tecnologias
+
+* **Backend:** C# .NET 8, ASP.NET Core Web API, SignalR, RabbitMQ.Client, StackExchangeRedis
+* **Persistência:** PostgreSQL 16, Entity Framework Core (Code-First)
+* **Frontend:** Angular 22, RxJS, `@microsoft/signalr`, Vitest
+* **Testes & Infra:** xUnit, Moq, FluentAssertions, Testcontainers, Docker Compose, GitHub Actions
+
+## Endpoints Principais (`api/v1`)
+
+* `GET /api/v1/historical/seasons` — Lista temporadas e seus Grandes Prêmios.
+* `GET /api/v1/historical/grandprix/{meetingKey}/sessions` — Lista sessões de um GP.
+* `POST /api/v1/historical/seed` — Popula dados iniciais (disponível apenas em `Development`).
+* `GET /api/v1/sessions/{sessionKey}/laptimes` — Lista voltas de uma sessão (com cache Redis).
+* `GET /api/v1/sessions/{sessionKey}/laptimes/fastest` — Retorna a volta mais rápida da sessão.
+* `WS /hubs/telemetry` — Hub SignalR (evento `ReceiveNewLap`).
 
 ## 🛠️ Como executar localmente
 
 1. Clone o repositório:
 ```bash
-   git clone [https://github.com/SEU-USUARIO/F1Telemetry.git](https://github.com/SEU-USUARIO/F1Telemetry.git)
+git clone https://github.com/EndersonLcs/F1TelemetryAPI.git
+cd F1TelemetryAPI
 ```
 
-2. Suba o banco de dados via Docker Compose:
-```Bash
-   docker compose up -d
+2. Suba PostgreSQL, Redis e RabbitMQ via Docker Compose:
+```bash
+docker compose up -d
 ```
 
-3. Aplique as Migrations e rode a API:
-```Bash
-   dotnet ef database update --project F1Telemetry.Infrastructure --startup-project F1Telemetry.API
-   dotnet run --project F1Telemetry.API
+3. Aplique as migrations e inicie a API:
+```bash
+dotnet ef database update --project F1Telemetry.Infrastructure --startup-project F1Telemetry.API
+dotnet run --project F1Telemetry.API
+```
+Acesse o Swagger em `http://localhost:5209/swagger`.
+
+4. (Opcional) Inicie o Worker de ingestão simulada:
+```bash
+dotnet run --project F1Telemetry.IngestionWorker
 ```
 
-4. Acesse a documentação do Swagger em http://localhost:5000/swagger.
+5. Inicie o Frontend Angular:
+```bash
+cd f1-telemetry-web
+npm install
+npm start
+```
+Acesse o dashboard em `http://localhost:4200`.
 
-Como rodar os testes
-Os testes subirão automaticamente um contêiner Docker descartável. Basta garantir que o Docker engine está rodando e executar:
+## 🧪 Como rodar os testes
 
-```Bash
+### Backend (.NET + Testcontainers)
+Garanta que o Docker está ativo e execute:
+```bash
 dotnet test
 ```
 
-*(Não esqueça de trocar `SEU-USUARIO` pelo seu usuário do GitHub real no link do badge e do clone)*.
+### Frontend (Angular + Vitest)
+```bash
+cd f1-telemetry-web
+npx ng test --watch=false
+```

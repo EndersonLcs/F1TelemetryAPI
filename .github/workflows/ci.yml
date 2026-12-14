@@ -2,12 +2,12 @@ name: CI F1 Telemetry
 
 on:
   push:
-    branches: [ "main", "master" ]
+    branches: [ "main", "master", "develop" ]
   pull_request:
-    branches: [ "main", "master" ]
+    branches: [ "main", "master", "develop" ]
 
 jobs:
-  build-and-test:
+  backend-build-and-test:
     runs-on: ubuntu-latest
 
     steps:
@@ -27,4 +27,30 @@ jobs:
 
     - name: Executar testes (Unitários e Integração via Testcontainers)
       run: dotnet test --no-build --verbosity normal
-      
+
+  frontend-build-and-test:
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: f1-telemetry-web
+
+    steps:
+    - name: Checkout do código
+      uses: actions/checkout@v4
+
+    - name: Setup do Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: 24
+        cache: npm
+        cache-dependency-path: f1-telemetry-web/package-lock.json
+
+    - name: Instalar dependências
+      run: npm ci
+
+    - name: Executar testes unitários (Angular / Vitest)
+      run: npx ng test --watch=false
+
+    - name: Build de produção (Angular)
+      run: npm run build
