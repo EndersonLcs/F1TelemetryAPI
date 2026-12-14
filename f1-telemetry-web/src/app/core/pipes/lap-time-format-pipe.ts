@@ -6,12 +6,13 @@ import { Pipe, PipeTransform } from '@angular/core';
 })
 export class LapTimeFormatPipe implements PipeTransform {
 
-  transform(value: number | undefined): string {
-    if (!value) return '--:--.---';
+  transform(value: number | null | undefined): string {
+    if (value == null || value <= 0) return '--:--.---';
 
-    const minutes = Math.floor(value / 60000);
-    const seconds = Math.floor((value % 60000) / 1000);
-    const milliseconds = value % 1000;
+    const totalMs = Math.round(value);
+    const minutes = Math.floor(totalMs / 60000);
+    const seconds = Math.floor((totalMs % 60000) / 1000);
+    const milliseconds = totalMs % 1000;
 
     // Formata os segundos com 2 dígitos e os milissegundos com 3 dígitos
     const formattedSeconds = seconds.toString().padStart(2, '0');

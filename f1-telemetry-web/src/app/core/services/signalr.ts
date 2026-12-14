@@ -17,11 +17,11 @@ export class SignalrService {
 
   constructor() { }
 
-  public startConnection = () => {
-    // Ajuste a porta para a porta correta em que a API C# está rodando!
+  public startConnection = (hubUrl = 'http://localhost:5209/hubs/telemetry') => {
     this.hubConnection = new signalR.HubConnectionBuilder()
-                            .withUrl('http://localhost:5209/hubs/telemetry') 
-                            .build();
+      .withUrl(hubUrl)
+      .withAutomaticReconnect()
+      .build();
 
     this.hubConnection
       .start()
@@ -29,6 +29,13 @@ export class SignalrService {
       .catch(err => console.error('🔴 Erro ao conectar com o SignalR: ', err));
 
     this.addReceiveLapListener();
+  }
+
+  public stopConnection = (): Promise<void> => {
+    if (!this.hubConnection) {
+      return Promise.resolve();
+    }
+    return this.hubConnection.stop();
   }
 
   private addReceiveLapListener = () => {

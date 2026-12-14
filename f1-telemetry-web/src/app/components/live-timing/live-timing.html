@@ -4,14 +4,14 @@
       <tr>
         <th>PILOTO</th>
         <th>VOLTA</th>
-        <th>TEMPO (ms)</th>
+        <th>TEMPO</th>
         <th>PNEU</th>
       </tr>
     </thead>
     <tbody>
       
       <!-- Utilização da nova sintaxe @for do Angular 17+ -->
-      @for (lap of laps; track lap.id) {
+      @for (lap of laps(); track lap.id) {
         <tr>
           <td class="driver-col">{{ lap.driverNumber }}</td>
           <td>{{ lap.lapNumber }}</td>
