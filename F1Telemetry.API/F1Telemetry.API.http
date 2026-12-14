@@ -1,6 +1,22 @@
 @F1Telemetry.API_HostAddress = http://localhost:5209
 
-GET {{F1Telemetry.API_HostAddress}}/weatherforecast/
+### Popular dados iniciais de desenvolvimento
+POST {{F1Telemetry.API_HostAddress}}/api/v1/historical/seed
 Accept: application/json
 
-###
+### Listar temporadas e GPs
+GET {{F1Telemetry.API_HostAddress}}/api/v1/historical/seasons
+Accept: application/json
+
+### Listar sessões de um GP (MeetingKey 1234)
+GET {{F1Telemetry.API_HostAddress}}/api/v1/historical/grandprix/1234/sessions
+Accept: application/json
+
+### Listar voltas de uma sessão (SessionKey 9158)
+GET {{F1Telemetry.API_HostAddress}}/api/v1/sessions/9158/laptimes
+Accept: application/json
+
+### Obter volta mais rápida de uma sessão (SessionKey 9158)
+GET {{F1Telemetry.API_HostAddress}}/api/v1/sessions/9158/laptimes/fastest
+Accept: application/json
+

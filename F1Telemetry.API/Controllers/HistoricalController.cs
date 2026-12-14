@@ -1,30 +1,29 @@
-using F1Telemetry.Domain.Entities;
-using F1Telemetry.Infrastructure.Data;
+using F1Telemetry.Application.DTOs;
+using F1Telemetry.Domain.Interfaces;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 
 namespace F1Telemetry.API.Controllers;
 
 [ApiController]
-[Route("api/[controller]")]
+[Route("api/v1/historical")]
 public class HistoricalController : ControllerBase
 {
-    private readonly F1TelemetryDbContext _context;
+    private readonly IHistoricalRepository _repository;
+    private readonly IHostEnvironment _environment;
 
-    public HistoricalController(F1TelemetryDbContext context)
+    public HistoricalController(IHistoricalRepository repository, IHostEnvironment environment)
     {
-        _context = context;
+        _repository = repository;
+        _environment = environment;
     }
 
     // RF03: Arquivo de Temporadas e seus GPs
     [HttpGet("seasons")]
     public async Task<IActionResult> GetSeasons()
     {
-        var seasons = await _context.Seasons
-            .Include(s => s.GrandPrixes)
-            .OrderByDescending(s => s.Year)
-            .AsNoTracking() // Aumenta a performance pois é apenas leitura
-            .ToListAsync();
+        var seasons = (await _repository.GetSeasonsWithGrandPrixesAsync())
+            .Select(s => s.ToDto())
+            .ToList();
 
         return Ok(seasons);
     }
@@ -33,57 +32,27 @@ public class HistoricalController : ControllerBase
     [HttpGet("grandprix/{meetingKey}/sessions")]
     public async Task<IActionResult> GetSessionsByGrandPrix(int meetingKey)
     {
-        var sessions = await _context.Sessions
-            .Where(s => s.MeetingKey == meetingKey)
-            .OrderBy(s => s.DateStart)
-            .AsNoTracking()
-            .ToListAsync();
+        var sessions = (await _repository.GetSessionsByGrandPrixAsync(meetingKey))
+            .Select(s => s.ToDto())
+            .ToList();
 
-        if (!sessions.Any())
-            return NotFound($"Nenhuma sessão encontrada para o MeetingKey {meetingKey}.");
+        if (sessions.Count == 0)
+            return NotFound(new { message = $"Nenhuma sessão encontrada para o MeetingKey {meetingKey}." });
 
         return Ok(sessions);
     }
 
-    // Rota utilitária de QA para popular o banco e permitir os testes do Worker
+    // Rota utilitária de desenvolvimento/QA para popular o banco e permitir os testes do Worker
     [HttpPost("seed")]
     public async Task<IActionResult> SeedTestData()
     {
-        if (await _context.Seasons.AnyAsync()) 
-            return BadRequest("O banco de dados já possui dados iniciais.");
+        if (!_environment.IsDevelopment())
+            return NotFound();
 
-        // Criamos a Temporada 2024
-        var season = new Season { Year = 2024 };
-        
-        // Criamos o GP do Brasil
-        var gp = new GrandPrix 
-        { 
-            MeetingKey = 1234, 
-            SeasonYear = 2024, 
-            RoundNumber = 21, 
-            CountryName = "Brazil", 
-            CircuitShortName = "Interlagos" 
-        };
-        
-        // Criamos a Sessão com a chave 9158 (a mesma que o seu Worker usa nos logs!)
-        var session = new Session 
-        { 
-            SessionKey = 9158, 
-            MeetingKey = 1234, 
-            SessionName = "Practice 1", 
-            DateStart = DateTime.UtcNow 
-        };
+        var seeded = await _repository.SeedInitialDataAsync();
+        if (!seeded)
+            return BadRequest(new { message = "O banco de dados já possui dados iniciais." });
 
-        // Adicionamos também o piloto 44 (Hamilton) para manter a integridade
-        var driver = new Driver { DriverNumber = 44, FullName = "Lewis Hamilton", TeamName = "Mercedes" };
-
-        _context.Seasons.Add(season);
-        _context.GrandPrixes.Add(gp);
-        _context.Sessions.Add(session);
-        _context.Drivers.Add(driver);
-        
-        await _context.SaveChangesAsync();
-
-        return Ok("Ambiente de QA populado! Temporada 2024, GP Brasil, Sessão 9158 e Piloto 44 criados.");
+        return Ok(new { message = "Ambiente de QA populado! Temporada 2024, GP Brasil, Sessão 9158 e Piloto 44 criados." });
     }
 }

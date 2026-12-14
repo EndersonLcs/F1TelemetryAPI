@@ -19,6 +19,7 @@ builder.Services.AddStackExchangeRedisCache(options =>
 });
 
 builder.Services.AddScoped<ILapTimeRepository, LapTimeRepository>();
+builder.Services.AddScoped<IHistoricalRepository, HistoricalRepository>();
 
 // Adiciona os controllers e Swagger
 builder.Services.AddControllers()
@@ -29,14 +30,17 @@ builder.Services.AddControllers()
 
 builder.Services.AddSignalR();
 
-// Configuração do CORS para permitir o Front-end (Live Server) conversar com o SignalR
+// Configuração do CORS usando origens explícitas do appsettings.json
+var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
+    ?? new[] { "http://localhost:4200", "http://127.0.0.1:4200" };
+
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("CorsPolicy", policy =>
     {
-        policy.AllowAnyHeader()
+        policy.WithOrigins(allowedOrigins)
+              .AllowAnyHeader()
               .AllowAnyMethod()
-              .SetIsOriginAllowed(_ => true) // Permite qualquer origem (como o seu 127.0.0.1:5500)
               .AllowCredentials(); // Obrigatório para conexões SignalR/WebSockets
     });
 });
