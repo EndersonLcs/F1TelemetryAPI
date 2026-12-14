@@ -10,10 +10,11 @@ public class Worker : BackgroundService
     private readonly ConnectionFactory _factory;
     private const string QueueName = "f1_laptimes_queue";
 
-    public Worker(ILogger<Worker> logger)
+    public Worker(ILogger<Worker> logger, IConfiguration configuration)
     {
         _logger = logger;
-        _factory = new ConnectionFactory { HostName = "localhost" };
+        var hostName = configuration["RabbitMQ:HostName"] ?? "localhost";
+        _factory = new ConnectionFactory { HostName = hostName };
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -38,7 +39,7 @@ public class Worker : BackgroundService
                 SessionKey = 9158,
                 DriverNumber = 44,
                 LapNumber = simulatedLap,
-                LapDurationMs = new Random().Next(80000, 85000), // Tempo aleatório entre 1:20 e 1:25
+                LapDurationMs = Random.Shared.Next(80000, 85000), // Tempo aleatório entre 1:20 e 1:25
                 TireCompound = "SOFT",
                 TireAge = simulatedLap,
                 Timestamp = DateTime.UtcNow

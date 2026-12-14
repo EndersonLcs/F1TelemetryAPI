@@ -1,5 +1,5 @@
 using System.Text.Json;
-using F1Telemetry.Domain.Entities;
+using F1Telemetry.Application.DTOs;
 using F1Telemetry.Domain.Interfaces;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Caching.Distributed;
@@ -12,43 +12,64 @@ public class LapTimesController : ControllerBase
 {
     private readonly ILapTimeRepository _repository;
     private readonly IDistributedCache _cache;
+    private readonly ILogger<LapTimesController> _logger;
 
-    public LapTimesController(ILapTimeRepository repository, IDistributedCache cache)
+    public LapTimesController(
+        ILapTimeRepository repository,
+        IDistributedCache cache,
+        ILogger<LapTimesController> logger)
     {
         _repository = repository;
         _cache = cache;
+        _logger = logger;
     }
 
     [HttpGet]
     public async Task<IActionResult> GetLapTimes(int sessionKey)
     {
         string cacheKey = $"laptimes_session_{sessionKey}";
-        
-        // 1. Tenta buscar do Redis
-        var cachedData = await _cache.GetStringAsync(cacheKey);
-        
-        if (!string.IsNullOrEmpty(cachedData))
+
+        // 1. Tenta buscar do Redis (com fallback seguro caso o cache esteja indisponível)
+        try
         {
-            // Cache HIT: Retorna direto da memória
-            var lapsFromCache = JsonSerializer.Deserialize<IEnumerable<LapTime>>(cachedData);
-            return Ok(lapsFromCache);
+            var cachedData = await _cache.GetStringAsync(cacheKey);
+
+            if (!string.IsNullOrEmpty(cachedData))
+            {
+                var lapsFromCache = JsonSerializer.Deserialize<IEnumerable<LapTimeDto>>(cachedData);
+                if (lapsFromCache is not null)
+                    return Ok(lapsFromCache);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Falha ao ler cache Redis para a chave {CacheKey}. Seguindo para o banco de dados.", cacheKey);
         }
 
-        // 2. Cache MISS: Busca no banco de dados
-        var laps = await _repository.GetLapTimesBySessionAsync(sessionKey);
-        
-        if (!laps.Any()) return NotFound();
+        // 2. Cache MISS: Busca no banco de dados e mapeia para DTO (sem ciclos de referência)
+        var laps = (await _repository.GetLapTimesBySessionAsync(sessionKey))
+            .Select(l => l.ToDto())
+            .ToList();
 
-        // 3. Salva no Redis com expiração (ex: 5 minutos)
+        if (laps.Count == 0) return NotFound();
+
+        // 3. Salva no Redis com expiração (5 minutos)
         var cacheOptions = new DistributedCacheEntryOptions
         {
             AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(5)
         };
-        
-        await _cache.SetStringAsync(
-            cacheKey, 
-            JsonSerializer.Serialize(laps), 
-            cacheOptions);
+
+        try
+        {
+            await _cache.SetStringAsync(
+                cacheKey,
+                JsonSerializer.Serialize(laps),
+                cacheOptions);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Falha ao gravar cache Redis para a chave {CacheKey}.", cacheKey);
+        }
 
         return Ok(laps);
     }
@@ -56,12 +77,11 @@ public class LapTimesController : ControllerBase
     [HttpGet("fastest")]
     public async Task<IActionResult> GetFastestLap(int sessionKey)
     {
-        // Aqui posso aplicar o cache (Passo fufturo)
         var fastestLap = await _repository.GetFastestLapBySessionAsync(sessionKey);
-        
-        if (fastestLap == null) 
+
+        if (fastestLap == null)
             return NotFound(new { message = "Nenhuma volta encontrada para esta sessão." });
-            
-        return Ok(fastestLap);
+
+        return Ok(fastestLap.ToDto());
     }
 }
