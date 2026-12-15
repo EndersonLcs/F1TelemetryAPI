@@ -1,37 +1,143 @@
-<div class="timing-board">
-  <table>
-    <thead>
-      <tr>
-        <th>PILOTO</th>
-        <th>VOLTA</th>
-        <th>TEMPO</th>
-        <th>PNEU</th>
-      </tr>
-    </thead>
-    <tbody>
-      
-      <!-- Utilização da nova sintaxe @for do Angular 17+ -->
-      @for (lap of laps(); track lap.id) {
-        <tr>
-          <td class="driver-col">{{ lap.driverNumber }}</td>
-          <td>{{ lap.lapNumber }}</td>
-          <td class="time-col">{{ lap.lapDurationMs | lapTimeFormat }}</td>
-          <td>
-            <!-- Prevenção de erro: se tireCompound for null, usamos 'unknown' -->
-            <span class="tire-badge" [ngClass]="(lap.tireCompound | lowercase) || 'unknown'">
-              {{ lap.tireCompound || 'N/A' }}
-            </span>
-          </td>
-        </tr>
-      } @empty {
-        <!-- Aparece enquanto nenhuma volta chega -->
-        <tr>
-          <td colspan="4" style="text-align: center; color: #888; padding: 20px;">
-            Aguardando início da sessão (nenhuma volta recebida)...
-          </td>
-        </tr>
-      }
+<section class="live-page">
+  <header class="toolbar">
+    <div class="toolbar-info">
+      <h2>Live Timing</h2>
+      <div class="stats-pills">
+        <span class="pill">Pilotos: <strong>{{ leaderboard().length }}</strong></span>
+        <span class="pill">Voltas recebidas: <strong>{{ laps().length }}</strong></span>
+        @if (fastestLap(); as fastest) {
+          <span class="pill fastest-pill">
+            ⚡ Melhor volta: <strong>{{ fastest.driverName }}</strong> ({{ fastest.bestLapMs | lapTimeFormat }})
+          </span>
+        }
+      </div>
+    </div>
 
-    </tbody>
-  </table>
-</div>
+    <div class="toolbar-actions">
+      <div class="segmented-control" role="tablist" aria-label="Modo de exibição">
+        <button
+          type="button"
+          [class.active]="viewMode() === 'leaderboard'"
+          (click)="setViewMode('leaderboard')"
+        >
+          Classificação
+        </button>
+        <button
+          type="button"
+          [class.active]="viewMode() === 'feed'"
+          (click)="setViewMode('feed')"
+        >
+          Feed de Voltas
+        </button>
+      </div>
+
+      @if (laps().length > 0) {
+        <button type="button" class="clear-btn" (click)="clearBoard()">
+          Limpar
+        </button>
+      }
+    </div>
+  </header>
+
+  <div class="timing-board">
+    @if (viewMode() === 'leaderboard') {
+      <table>
+        <thead>
+          <tr>
+            <th>POS</th>
+            <th>PILOTO</th>
+            <th>EQUIPE</th>
+            <th>MELHOR VOLTA</th>
+            <th>GAP</th>
+            <th>INT</th>
+            <th>ÚLTIMA VOLTA</th>
+            <th>PNEU</th>
+            <th>VOLTAS</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of leaderboard(); track row.driverNumber) {
+            <tr [class.leader-row]="row.position === 1">
+              <td class="pos-col">P{{ row.position }}</td>
+              <td class="driver-col">
+                <span class="driver-num">#{{ row.driverNumber }}</span>
+                <span class="driver-name">{{ row.driverName }}</span>
+              </td>
+              <td class="team-col">{{ row.teamName }}</td>
+              <td
+                class="time-col"
+                [class.purple-sector]="row.isOverallFastest"
+                [class.green-sector]="!row.isOverallFastest"
+              >
+                {{ row.bestLapMs | lapTimeFormat }}
+              </td>
+              <td class="gap-col">{{ row.gapToLeaderMs | gapFormat: 'LEADER' }}</td>
+              <td class="gap-col">{{ row.intervalMs | gapFormat: '—' }}</td>
+              <td
+                class="last-lap-col"
+                [class.purple-sector]="row.isOverallFastest && row.isLastLapPersonalBest"
+                [class.green-sector]="!row.isOverallFastest && row.isLastLapPersonalBest"
+              >
+                {{ row.lastLapMs | lapTimeFormat }}
+              </td>
+              <td>
+                <span class="tire-badge" [ngClass]="(row.tireCompound | lowercase) || 'unknown'">
+                  {{ row.tireCompound || 'N/A' }}
+                </span>
+                @if (row.tireAge != null) {
+                  <span class="tire-age">{{ row.tireAge }}v</span>
+                }
+              </td>
+              <td class="laps-col">{{ row.lapsCompleted }}</td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="9" class="empty-cell">
+                Aguardando início da sessão (nenhuma volta recebida ao vivo ainda)...
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    } @else {
+      <table>
+        <thead>
+          <tr>
+            <th>PILOTO</th>
+            <th>EQUIPE</th>
+            <th>VOLTA</th>
+            <th>TEMPO</th>
+            <th>PNEU</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (lap of recentFeed(); track lap.id) {
+            <tr>
+              <td class="driver-col">
+                <span class="driver-num">#{{ lap.driverNumber }}</span>
+                <span class="driver-name">{{ lap.driver?.fullName || ('Piloto #' + lap.driverNumber) }}</span>
+              </td>
+              <td class="team-col">{{ lap.driver?.teamName || '—' }}</td>
+              <td>{{ lap.lapNumber }}</td>
+              <td class="time-col">{{ lap.lapDurationMs | lapTimeFormat }}</td>
+              <td>
+                <span class="tire-badge" [ngClass]="(lap.tireCompound | lowercase) || 'unknown'">
+                  {{ lap.tireCompound || 'N/A' }}
+                </span>
+                @if (lap.tireAge != null) {
+                  <span class="tire-age">{{ lap.tireAge }}v</span>
+                }
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="5" class="empty-cell">
+                Aguardando início da sessão (nenhuma volta recebida)...
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+  </div>
+</section>

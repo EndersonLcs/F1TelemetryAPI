@@ -1,7 +1,112 @@
-.pit-wall {
-  background-color: #111;
-  color: #fff;
+.pit-wall-shell {
   min-height: 100vh;
-  padding: 20px;
-  font-family: monospace;
+  background-color: #0e0e13;
+  color: #f4f4fa;
+  font-family: 'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.top-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 24px;
+  background: #14141c;
+  border-bottom: 2px solid #e10600;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  .brand-accent {
+    width: 6px;
+    height: 24px;
+    border-radius: 3px;
+    background: #e10600;
+  }
+
+  h1 {
+    margin: 0;
+    font-size: 1.15rem;
+    letter-spacing: 0.03em;
+    color: #fff;
+  }
+}
+
+.nav-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+
+  a {
+    color: #a6a6bd;
+    text-decoration: none;
+    padding: 7px 13px;
+    border-radius: 6px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    transition: background 0.15s ease, color 0.15s ease;
+
+    &:hover {
+      background: rgba(255, 255, 255, 0.06);
+      color: #fff;
+    }
+
+    &.active {
+      background: #e10600;
+      color: #fff;
+    }
+  }
+}
+
+.connection-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  border: 1px solid #303042;
+  background: #1b1b26;
+  color: #9e9eb4;
+
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #77778c;
+  }
+
+  &.status-connected {
+    border-color: rgba(46, 229, 104, 0.5);
+    background: rgba(46, 229, 104, 0.12);
+    color: #5ef28d;
+
+    .dot {
+      background: #2ee568;
+      box-shadow: 0 0 8px #2ee568;
+    }
+  }
+
+  &.status-connecting,
+  &.status-reconnecting {
+    border-color: rgba(255, 214, 51, 0.5);
+    background: rgba(255, 214, 51, 0.12);
+    color: #ffe066;
+
+    .dot {
+      background: #ffd633;
+    }
+  }
+}
+
+.content {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 24px;
 }

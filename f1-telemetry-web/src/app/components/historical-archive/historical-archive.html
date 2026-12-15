@@ -1,0 +1,213 @@
+<section class="archive-page">
+  <header class="archive-header">
+    <div>
+      <h2>Arquivo Histórico</h2>
+      <p class="subtitle">Navegue por Temporadas, Grandes Prêmios e Sessões registradas</p>
+    </div>
+
+    <button type="button" class="refresh-btn" (click)="loadSeasons()" [disabled]="loadingSeasons()">
+      ↻ Atualizar
+    </button>
+  </header>
+
+  @if (errorMessage(); as error) {
+    <div class="alert-error" role="alert">
+      {{ error }}
+    </div>
+  }
+
+  @if (loadingSeasons()) {
+    <div class="state-box">Carregando temporadas...</div>
+  } @else if (seasons().length === 0) {
+    <div class="state-box empty-db">
+      <p>Nenhuma temporada cadastrada no banco de dados ainda.</p>
+      <button type="button" class="seed-btn" (click)="seedAndReload()" [disabled]="seeding()">
+        {{ seeding() ? 'Populando...' : 'Popular dados iniciais (Dev Seed)' }}
+      </button>
+    </div>
+  } @else {
+    <!-- 1. Temporadas -->
+    <div class="selector-group">
+      <span class="group-label">TEMPORADA</span>
+      <div class="chip-row">
+        @for (season of seasons(); track season.year) {
+          <button
+            type="button"
+            class="chip"
+            [class.active]="selectedSeason()?.year === season.year"
+            (click)="selectSeason(season)"
+          >
+            {{ season.year }}
+          </button>
+        }
+      </div>
+    </div>
+
+    <!-- 2. Grandes Prêmios -->
+    @if (selectedSeason(); as season) {
+      <div class="selector-group">
+        <span class="group-label">GRANDES PRÊMIOS ({{ season.year }})</span>
+        <div class="gp-grid">
+          @for (gp of season.grandPrixes; track gp.meetingKey) {
+            <button
+              type="button"
+              class="gp-card"
+              [class.active]="selectedGrandPrix()?.meetingKey === gp.meetingKey"
+              (click)="selectGrandPrix(gp)"
+            >
+              <span class="round-tag">Etapa {{ gp.roundNumber }}</span>
+              <strong class="gp-country">{{ gp.countryName }}</strong>
+              <span class="gp-circuit">{{ gp.circuitShortName }}</span>
+            </button>
+          } @empty {
+            <div class="state-box">Nenhum GP cadastrado nesta temporada.</div>
+          }
+        </div>
+      </div>
+    }
+
+    <!-- 3. Sessões -->
+    @if (selectedGrandPrix(); as gp) {
+      <div class="selector-group">
+        <span class="group-label">SESSÕES — {{ gp.countryName }} ({{ gp.circuitShortName }})</span>
+
+        @if (loadingSessions()) {
+          <div class="state-box">Carregando sessões...</div>
+        } @else {
+          <div class="chip-row">
+            @for (session of sessions(); track session.sessionKey) {
+              <button
+                type="button"
+                class="chip session-chip"
+                [class.active]="selectedSession()?.sessionKey === session.sessionKey"
+                (click)="selectSession(session)"
+              >
+                <span>{{ session.sessionName }}</span>
+                <small>{{ session.dateStart | date: 'dd/MM/yyyy' }}</small>
+              </button>
+            } @empty {
+              <span class="muted">Nenhuma sessão encontrada para este GP.</span>
+            }
+          </div>
+        }
+      </div>
+    }
+
+    <!-- 4. Telemetria da Sessão Selecionada -->
+    @if (selectedSession(); as session) {
+      <div class="session-panel">
+        <div class="session-panel-header">
+          <div>
+            <h3>{{ session.sessionName }} <span class="session-key">#{{ session.sessionKey }}</span></h3>
+          </div>
+
+          <div class="segmented-control">
+            <button
+              type="button"
+              [class.active]="viewMode() === 'leaderboard'"
+              (click)="setViewMode('leaderboard')"
+            >
+              Classificação
+            </button>
+            <button
+              type="button"
+              [class.active]="viewMode() === 'laps'"
+              (click)="setViewMode('laps')"
+            >
+              Todas as Voltas ({{ sessionLaps().length }})
+            </button>
+          </div>
+        </div>
+
+        @if (fastestLap(); as fastest) {
+          <div class="fastest-banner">
+            <span class="fastest-badge">⚡ VOLTA MAIS RÁPIDA</span>
+            <strong>{{ fastest.driver?.fullName || ('Piloto #' + fastest.driverNumber) }}</strong>
+            <span class="fastest-team">{{ fastest.driver?.teamName || '' }}</span>
+            <span class="fastest-time">{{ fastest.lapDurationMs | lapTimeFormat }}</span>
+            <span class="fastest-meta">Volta {{ fastest.lapNumber }} · {{ fastest.tireCompound || 'N/A' }}</span>
+          </div>
+        }
+
+        @if (loadingLaps()) {
+          <div class="state-box">Carregando voltas da sessão...</div>
+        } @else if (sessionLaps().length === 0) {
+          <div class="state-box">Nenhuma volta registrada nesta sessão ainda.</div>
+        } @else if (viewMode() === 'leaderboard') {
+          <div class="table-wrapper">
+            <table>
+              <thead>
+                <tr>
+                  <th>POS</th>
+                  <th>PILOTO</th>
+                  <th>EQUIPE</th>
+                  <th>MELHOR VOLTA</th>
+                  <th>GAP</th>
+                  <th>PNEU</th>
+                  <th>VOLTAS</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (row of leaderboard(); track row.driverNumber) {
+                  <tr>
+                    <td class="pos-col">P{{ row.position }}</td>
+                    <td class="driver-col">
+                      <span class="driver-num">#{{ row.driverNumber }}</span>
+                      <span>{{ row.driverName }}</span>
+                    </td>
+                    <td class="team-col">{{ row.teamName }}</td>
+                    <td class="time-col" [class.purple-sector]="row.isOverallFastest">
+                      {{ row.bestLapMs | lapTimeFormat }}
+                    </td>
+                    <td class="gap-col">{{ row.gapToLeaderMs | gapFormat: 'LEADER' }}</td>
+                    <td>
+                      <span class="tire-badge" [ngClass]="(row.tireCompound | lowercase) || 'unknown'">
+                        {{ row.tireCompound || 'N/A' }}
+                      </span>
+                    </td>
+                    <td>{{ row.lapsCompleted }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <div class="table-wrapper">
+            <table>
+              <thead>
+                <tr>
+                  <th>VOLTA</th>
+                  <th>PILOTO</th>
+                  <th>EQUIPE</th>
+                  <th>TEMPO</th>
+                  <th>PNEU</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (lap of sessionLaps(); track lap.id) {
+                  <tr>
+                    <td>{{ lap.lapNumber }}</td>
+                    <td class="driver-col">
+                      <span class="driver-num">#{{ lap.driverNumber }}</span>
+                      <span>{{ lap.driver?.fullName || ('Piloto #' + lap.driverNumber) }}</span>
+                    </td>
+                    <td class="team-col">{{ lap.driver?.teamName || '—' }}</td>
+                    <td class="time-col">{{ lap.lapDurationMs | lapTimeFormat }}</td>
+                    <td>
+                      <span class="tire-badge" [ngClass]="(lap.tireCompound | lowercase) || 'unknown'">
+                        {{ lap.tireCompound || 'N/A' }}
+                      </span>
+                      @if (lap.tireAge != null) {
+                        <span class="tire-age">{{ lap.tireAge }}v</span>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </div>
+    }
+  }
+</section>

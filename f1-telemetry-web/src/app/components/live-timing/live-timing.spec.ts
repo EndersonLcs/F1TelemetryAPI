@@ -34,27 +34,42 @@ describe('LiveTimingComponent', () => {
     expect(text).toContain('Aguardando início da sessão');
   });
 
-  it('should prepend new laps and render formatted time', () => {
+  it('should build live leaderboard sorted by fastest lap with gaps and driver metadata', () => {
     lapTimeSubject.next({
       id: 'lap-1',
       sessionKey: 9158,
       driverNumber: 44,
       lapNumber: 1,
-      lapDurationMs: 82345,
+      lapDurationMs: 72345,
+      tireCompound: 'MEDIUM',
+      tireAge: 2,
+      driver: { driverNumber: 44, fullName: 'Lewis Hamilton', teamName: 'Mercedes' },
+    });
+    lapTimeSubject.next({
+      id: 'lap-2',
+      sessionKey: 9158,
+      driverNumber: 1,
+      lapNumber: 1,
+      lapDurationMs: 71800,
       tireCompound: 'SOFT',
       tireAge: 1,
+      driver: { driverNumber: 1, fullName: 'Max Verstappen', teamName: 'Red Bull Racing' },
     });
     fixture.detectChanges();
 
-    expect(component.laps()).toHaveLength(1);
     const rows = (fixture.nativeElement as HTMLElement).querySelectorAll('tbody tr');
-    expect(rows).toHaveLength(1);
-    expect(rows[0].textContent).toContain('44');
-    expect(rows[0].textContent).toContain('1:22.345');
-    expect(rows[0].textContent).toContain('SOFT');
+    expect(rows).toHaveLength(2);
+    expect(rows[0].textContent).toContain('P1');
+    expect(rows[0].textContent).toContain('Max Verstappen');
+    expect(rows[0].textContent).toContain('1:11.800');
+    expect(rows[0].textContent).toContain('LEADER');
+
+    expect(rows[1].textContent).toContain('P2');
+    expect(rows[1].textContent).toContain('Lewis Hamilton');
+    expect(rows[1].textContent).toContain('+0.545s');
   });
 
-  it('should keep at most 50 laps in descending arrival order', () => {
+  it('should switch to feed mode keeping at most 50 recent laps and support clearing the board', () => {
     for (let i = 1; i <= 55; i++) {
       lapTimeSubject.next({
         id: `lap-${i}`,
@@ -65,8 +80,16 @@ describe('LiveTimingComponent', () => {
       });
     }
 
-    expect(component.laps()).toHaveLength(50);
-    expect(component.laps()[0].lapNumber).toBe(55);
-    expect(component.laps()[49].lapNumber).toBe(6);
+    component.setViewMode('feed');
+    fixture.detectChanges();
+
+    expect(component.recentFeed()).toHaveLength(50);
+    expect(component.recentFeed()[0].lapNumber).toBe(55);
+    expect(component.recentFeed()[49].lapNumber).toBe(6);
+
+    component.clearBoard();
+    fixture.detectChanges();
+    expect(component.laps()).toHaveLength(0);
+    expect(component.leaderboard()).toHaveLength(0);
   });
 });

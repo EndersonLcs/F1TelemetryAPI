@@ -1,20 +1,33 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, computed } from '@angular/core';
+import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { SignalrService } from './core/services/signalr';
-import { LiveTimingComponent } from './components/live-timing/live-timing';
 
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [LiveTimingComponent],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive],
   templateUrl: './app.html',
-  styleUrl: './app.scss'
+  styleUrl: './app.scss',
 })
 export class AppComponent implements OnInit {
-  
+  readonly connectionState = computed(() => this.signalrService.connectionState());
+
+  readonly connectionLabel = computed(() => {
+    switch (this.connectionState()) {
+      case 'connected':
+        return 'AO VIVO';
+      case 'connecting':
+        return 'CONECTANDO...';
+      case 'reconnecting':
+        return 'RECONECTANDO...';
+      default:
+        return 'OFFLINE';
+    }
+  });
+
   constructor(private signalrService: SignalrService) {}
 
   ngOnInit(): void {
-    // Apenas liga o rádio. A tabela cuida do resto!
     this.signalrService.startConnection();
   }
 }

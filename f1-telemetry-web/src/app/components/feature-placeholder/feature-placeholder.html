@@ -1,0 +1,18 @@
+<section class="placeholder-card">
+  <span class="phase-tag">{{ data.phase }}</span>
+  <h2>{{ data.title }}</h2>
+  <p class="description">{{ data.description }}</p>
+
+  @if (data.highlights.length > 0) {
+    <ul class="highlights">
+      @for (item of data.highlights; track item) {
+        <li>{{ item }}</li>
+      }
+    </ul>
+  }
+
+  <div class="actions">
+    <a routerLink="/live" class="btn-primary">Ir para Live Timing</a>
+    <a routerLink="/history" class="btn-secondary">Explorar Arquivo Histórico</a>
+  </div>
+</section>

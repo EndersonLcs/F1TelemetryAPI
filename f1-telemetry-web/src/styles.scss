@@ -1,1 +1,63 @@
-/* You can add global styles to this file, and also import other style files */
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: #0e0e13;
+  color: #f4f4fa;
+}
+
+.tire-badge {
+  display: inline-block;
+  padding: 3px 8px;
+  border-radius: 4px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #111;
+  background-color: #9e9eb0;
+  text-transform: uppercase;
+
+  &.soft { background-color: #ff3333; color: #fff; }
+  &.medium { background-color: #ffd633; color: #111; }
+  &.hard { background-color: #f4f4f6; color: #111; }
+  &.intermediate { background-color: #2ecc71; color: #fff; }
+  &.wet { background-color: #3498db; color: #fff; }
+}
+
+.tire-age {
+  margin-left: 6px;
+  font-size: 0.78rem;
+  color: #8e8ea6;
+}
+
+.segmented-control {
+  display: inline-flex;
+  background: #111118;
+  border: 1px solid #2b2b36;
+  border-radius: 6px;
+  padding: 3px;
+
+  button {
+    background: transparent;
+    color: #a0a0b4;
+    border: none;
+    padding: 6px 12px;
+    border-radius: 4px;
+    font-family: inherit;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+
+    &.active {
+      background: #e10600;
+      color: #fff;
+    }
+
+    &:hover:not(.active) {
+      color: #fff;
+    }
+  }
+}
