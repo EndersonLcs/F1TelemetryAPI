@@ -2,13 +2,41 @@
   <header class="archive-header">
     <div>
       <h2>Arquivo Histórico</h2>
-      <p class="subtitle">Navegue por Temporadas, Grandes Prêmios e Sessões registradas</p>
+      <p class="subtitle">Explore dados reais da Fórmula 1 sincronizados da OpenF1 API ou do ambiente local</p>
     </div>
 
-    <button type="button" class="refresh-btn" (click)="loadSeasons()" [disabled]="loadingSeasons()">
-      ↻ Atualizar
-    </button>
+    <div class="header-actions">
+      <div class="sync-control">
+        <select
+          aria-label="Ano para sincronizar da OpenF1"
+          [value]="syncYear()"
+          (change)="onSyncYearChange($event)"
+        >
+          @for (year of availableSyncYears; track year) {
+            <option [value]="year">{{ year }}</option>
+          }
+        </select>
+        <button
+          type="button"
+          class="sync-btn"
+          (click)="syncSeasonFromOpenF1()"
+          [disabled]="syncingSeason()"
+        >
+          {{ syncingSeason() ? 'Sincronizando...' : '🌐 Sincronizar OpenF1' }}
+        </button>
+      </div>
+
+      <button type="button" class="refresh-btn" (click)="loadSeasons()" [disabled]="loadingSeasons()">
+        ↻ Atualizar
+      </button>
+    </div>
   </header>
+
+  @if (statusMessage(); as status) {
+    <div class="alert-success" role="status">
+      {{ status }}
+    </div>
+  }
 
   @if (errorMessage(); as error) {
     <div class="alert-error" role="alert">
@@ -21,9 +49,19 @@
   } @else if (seasons().length === 0) {
     <div class="state-box empty-db">
       <p>Nenhuma temporada cadastrada no banco de dados ainda.</p>
-      <button type="button" class="seed-btn" (click)="seedAndReload()" [disabled]="seeding()">
-        {{ seeding() ? 'Populando...' : 'Popular dados iniciais (Dev Seed)' }}
-      </button>
+      <div class="empty-actions">
+        <button
+          type="button"
+          class="sync-btn"
+          (click)="syncSeasonFromOpenF1()"
+          [disabled]="syncingSeason()"
+        >
+          {{ syncingSeason() ? 'Sincronizando...' : '🌐 Importar Temporada ' + syncYear() + ' (OpenF1)' }}
+        </button>
+        <button type="button" class="refresh-btn" (click)="seedAndReload()" [disabled]="seeding()">
+          {{ seeding() ? 'Populando...' : 'Popular dados de exemplo (Dev Seed)' }}
+        </button>
+      </div>
     </div>
   } @else {
     <!-- 1. Temporadas -->
@@ -55,7 +93,9 @@
               [class.active]="selectedGrandPrix()?.meetingKey === gp.meetingKey"
               (click)="selectGrandPrix(gp)"
             >
-              <span class="round-tag">Etapa {{ gp.roundNumber }}</span>
+              <span class="round-tag">
+                {{ gp.roundNumber === 0 ? 'Pré-Temporada' : 'Etapa ' + gp.roundNumber }}
+              </span>
               <strong class="gp-country">{{ gp.countryName }}</strong>
               <span class="gp-circuit">{{ gp.circuitShortName }}</span>
             </button>
@@ -97,8 +137,16 @@
     @if (selectedSession(); as session) {
       <div class="session-panel">
         <div class="session-panel-header">
-          <div>
+          <div class="session-title-row">
             <h3>{{ session.sessionName }} <span class="session-key">#{{ session.sessionKey }}</span></h3>
+            <button
+              type="button"
+              class="sync-btn small"
+              (click)="syncSelectedSessionFromOpenF1()"
+              [disabled]="syncingSession()"
+            >
+              {{ syncingSession() ? 'Importando...' : '⬇ Importar Telemetria OpenF1' }}
+            </button>
           </div>
 
           <div class="segmented-control">
@@ -114,7 +162,21 @@
               [class.active]="viewMode() === 'laps'"
               (click)="setViewMode('laps')"
             >
-              Todas as Voltas ({{ sessionLaps().length }})
+              Voltas ({{ sessionLaps().length }})
+            </button>
+            <button
+              type="button"
+              [class.active]="viewMode() === 'pitstops'"
+              (click)="setViewMode('pitstops')"
+            >
+              Pit Stops ({{ pitStops().length }})
+            </button>
+            <button
+              type="button"
+              [class.active]="viewMode() === 'racecontrol'"
+              (click)="setViewMode('racecontrol')"
+            >
+              Direção de Prova ({{ raceControlEvents().length }})
             </button>
           </div>
         </div>
@@ -129,83 +191,166 @@
           </div>
         }
 
-        @if (loadingLaps()) {
-          <div class="state-box">Carregando voltas da sessão...</div>
-        } @else if (sessionLaps().length === 0) {
-          <div class="state-box">Nenhuma volta registrada nesta sessão ainda.</div>
+        @if (loadingSessionData()) {
+          <div class="state-box">Carregando dados da sessão...</div>
         } @else if (viewMode() === 'leaderboard') {
-          <div class="table-wrapper">
-            <table>
-              <thead>
-                <tr>
-                  <th>POS</th>
-                  <th>PILOTO</th>
-                  <th>EQUIPE</th>
-                  <th>MELHOR VOLTA</th>
-                  <th>GAP</th>
-                  <th>PNEU</th>
-                  <th>VOLTAS</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (row of leaderboard(); track row.driverNumber) {
+          @if (leaderboard().length === 0) {
+            <div class="state-box">
+              Nenhuma volta carregada nesta sessão ainda. Clique em <strong>"⬇ Importar Telemetria OpenF1"</strong> para baixar os dados reais desta sessão.
+            </div>
+          } @else {
+            <div class="f1-table-wrapper">
+              <table>
+                <thead>
                   <tr>
-                    <td class="pos-col">P{{ row.position }}</td>
-                    <td class="driver-col">
-                      <span class="driver-num">#{{ row.driverNumber }}</span>
-                      <span>{{ row.driverName }}</span>
-                    </td>
-                    <td class="team-col">{{ row.teamName }}</td>
-                    <td class="time-col" [class.purple-sector]="row.isOverallFastest">
-                      {{ row.bestLapMs | lapTimeFormat }}
-                    </td>
-                    <td class="gap-col">{{ row.gapToLeaderMs | gapFormat: 'LEADER' }}</td>
-                    <td>
-                      <span class="tire-badge" [ngClass]="(row.tireCompound | lowercase) || 'unknown'">
-                        {{ row.tireCompound || 'N/A' }}
-                      </span>
-                    </td>
-                    <td>{{ row.lapsCompleted }}</td>
+                    <th>POS</th>
+                    <th>PILOTO</th>
+                    <th>EQUIPE</th>
+                    <th>MELHOR VOLTA</th>
+                    <th>GAP</th>
+                    <th>PNEU</th>
+                    <th>VOLTAS</th>
                   </tr>
-                }
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  @for (row of leaderboard(); track row.driverNumber) {
+                    <tr>
+                      <td class="pos-col">P{{ row.position }}</td>
+                      <td class="driver-col">
+                        <span
+                          class="team-bar"
+                          [style.background-color]="row.teamColor ? '#' + row.teamColor : '#6c6c80'"
+                        ></span>
+                        <span class="driver-num">#{{ row.driverNumber }}</span>
+                        <span>{{ row.driverName }}</span>
+                      </td>
+                      <td class="team-col">{{ row.teamName }}</td>
+                      <td class="time-col" [class.purple-sector]="row.isOverallFastest">
+                        {{ row.bestLapMs | lapTimeFormat }}
+                      </td>
+                      <td class="gap-col">{{ row.gapToLeaderMs | gapFormat: 'LEADER' }}</td>
+                      <td>
+                        <span class="tire-badge" [ngClass]="(row.tireCompound | lowercase) || 'unknown'">
+                          {{ row.tireCompound || 'N/A' }}
+                        </span>
+                      </td>
+                      <td>{{ row.lapsCompleted }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        } @else if (viewMode() === 'laps') {
+          @if (sessionLaps().length === 0) {
+            <div class="state-box">Nenhuma volta registrada nesta sessão ainda.</div>
+          } @else {
+            <div class="f1-table-wrapper">
+              <table>
+                <thead>
+                  <tr>
+                    <th>VOLTA</th>
+                    <th>PILOTO</th>
+                    <th>EQUIPE</th>
+                    <th>TEMPO</th>
+                    <th>PNEU</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (lap of sessionLaps(); track lap.id) {
+                    <tr>
+                      <td>{{ lap.lapNumber }}</td>
+                      <td class="driver-col">
+                        <span
+                          class="team-bar"
+                          [style.background-color]="lap.driver?.teamColor ? '#' + lap.driver?.teamColor : '#6c6c80'"
+                        ></span>
+                        <span class="driver-num">#{{ lap.driverNumber }}</span>
+                        <span>{{ lap.driver?.fullName || ('Piloto #' + lap.driverNumber) }}</span>
+                      </td>
+                      <td class="team-col">{{ lap.driver?.teamName || '—' }}</td>
+                      <td class="time-col">{{ lap.lapDurationMs | lapTimeFormat }}</td>
+                      <td>
+                        <span class="tire-badge" [ngClass]="(lap.tireCompound | lowercase) || 'unknown'">
+                          {{ lap.tireCompound || 'N/A' }}
+                        </span>
+                        @if (lap.tireAge != null) {
+                          <span class="tire-age">{{ lap.tireAge }}v</span>
+                        }
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        } @else if (viewMode() === 'pitstops') {
+          @if (pitStops().length === 0) {
+            <div class="state-box">Nenhum pit stop registrado nesta sessão.</div>
+          } @else {
+            <div class="f1-table-wrapper">
+              <table>
+                <thead>
+                  <tr>
+                    <th>VOLTA</th>
+                    <th>PILOTO</th>
+                    <th>EQUIPE</th>
+                    <th>DURAÇÃO NO PIT LANE</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (pit of pitStops(); track pit.id) {
+                    <tr>
+                      <td>Volta {{ pit.lapNumber }}</td>
+                      <td class="driver-col">
+                        <span
+                          class="team-bar"
+                          [style.background-color]="pit.driver?.teamColor ? '#' + pit.driver?.teamColor : '#6c6c80'"
+                        ></span>
+                        <span class="driver-num">#{{ pit.driverNumber }}</span>
+                        <span>{{ pit.driver?.fullName || ('Piloto #' + pit.driverNumber) }}</span>
+                      </td>
+                      <td class="team-col">{{ pit.driver?.teamName || '—' }}</td>
+                      <td class="time-col">{{ (pit.pitDurationMs / 1000).toFixed(3) }}s</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
         } @else {
-          <div class="table-wrapper">
-            <table>
-              <thead>
-                <tr>
-                  <th>VOLTA</th>
-                  <th>PILOTO</th>
-                  <th>EQUIPE</th>
-                  <th>TEMPO</th>
-                  <th>PNEU</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (lap of sessionLaps(); track lap.id) {
+          @if (raceControlEvents().length === 0) {
+            <div class="state-box">Nenhum evento de direção de prova registrado nesta sessão.</div>
+          } @else {
+            <div class="f1-table-wrapper">
+              <table>
+                <thead>
                   <tr>
-                    <td>{{ lap.lapNumber }}</td>
-                    <td class="driver-col">
-                      <span class="driver-num">#{{ lap.driverNumber }}</span>
-                      <span>{{ lap.driver?.fullName || ('Piloto #' + lap.driverNumber) }}</span>
-                    </td>
-                    <td class="team-col">{{ lap.driver?.teamName || '—' }}</td>
-                    <td class="time-col">{{ lap.lapDurationMs | lapTimeFormat }}</td>
-                    <td>
-                      <span class="tire-badge" [ngClass]="(lap.tireCompound | lowercase) || 'unknown'">
-                        {{ lap.tireCompound || 'N/A' }}
-                      </span>
-                      @if (lap.tireAge != null) {
-                        <span class="tire-age">{{ lap.tireAge }}v</span>
-                      }
-                    </td>
+                    <th>HORA (UTC)</th>
+                    <th>VOLTA</th>
+                    <th>STATUS</th>
+                    <th>ESCOPO</th>
+                    <th>MENSAGEM OFICIAL</th>
                   </tr>
-                }
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  @for (ev of raceControlEvents(); track ev.id) {
+                    <tr>
+                      <td class="gap-col">{{ ev.date | date: 'HH:mm:ss' : 'UTC' }}</td>
+                      <td>{{ ev.lapNumber ?? '—' }}</td>
+                      <td>
+                        <span [class]="getRaceControlBadgeClass(ev)">
+                          {{ ev.flag || ev.category }}
+                        </span>
+                      </td>
+                      <td class="team-col">{{ ev.scope || '—' }}</td>
+                      <td>{{ ev.message }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
         }
       </div>
     }

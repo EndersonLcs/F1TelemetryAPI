@@ -61,3 +61,62 @@ body {
     }
   }
 }
+
+.team-bar {
+  display: inline-block;
+  width: 4px;
+  height: 18px;
+  border-radius: 2px;
+  background-color: #6c6c80;
+  flex-shrink: 0;
+}
+
+.rc-badge {
+  display: inline-block;
+  padding: 3px 8px;
+  border-radius: 4px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  background: #2b2b3a;
+  color: #e2e2f0;
+
+  &.rc-green { background: rgba(46, 229, 104, 0.2); color: #5ef28d; border: 1px solid rgba(46, 229, 104, 0.5); }
+  &.rc-yellow { background: rgba(255, 214, 51, 0.2); color: #ffe066; border: 1px solid rgba(255, 214, 51, 0.5); }
+  &.rc-red { background: rgba(255, 51, 51, 0.22); color: #ff7a7a; border: 1px solid rgba(255, 51, 51, 0.6); }
+  &.rc-safety { background: rgba(255, 145, 0, 0.22); color: #ffb74d; border: 1px solid rgba(255, 145, 0, 0.6); }
+  &.rc-chequered { background: #f4f4f6; color: #111; }
+}
+
+.f1-table-wrapper {
+  overflow-x: auto;
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+    min-width: 600px;
+  }
+
+  th {
+    color: #8b8ba0;
+    font-size: 0.76rem;
+    letter-spacing: 0.06em;
+    border-bottom: 1px solid #2b2b38;
+    padding: 10px;
+  }
+
+  td {
+    padding: 10px;
+    border-bottom: 1px solid #22222d;
+    font-size: 0.88rem;
+  }
+
+  .pos-col { font-weight: 700; color: #fff; }
+  .driver-col { display: flex; align-items: center; gap: 8px; font-weight: 700; }
+  .driver-num { min-width: 34px; text-align: center; padding: 2px 6px; border-radius: 4px; background: #252534; font-size: 0.78rem; }
+  .team-col { color: #a6a6bc; font-size: 0.84rem; }
+  .time-col { font-weight: 700; color: #2ee568; &.purple-sector { color: #c77dff; } }
+  .gap-col { color: #d0d0e0; font-size: 0.84rem; }
+}

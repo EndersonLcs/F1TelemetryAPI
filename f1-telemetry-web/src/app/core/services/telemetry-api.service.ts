@@ -4,6 +4,12 @@ import { Observable } from 'rxjs';
 import { API_CONFIG } from '../config/api.config';
 import { Season, Session } from '../models/historical';
 import { LapTime } from '../models/lap-time';
+import {
+  PitStop,
+  RaceControlEvent,
+  SeasonSyncResult,
+  SessionSyncResult,
+} from '../models/telemetry-events';
 
 @Injectable({
   providedIn: 'root',
@@ -27,6 +33,22 @@ export class TelemetryApiService {
 
   getFastestLapBySession(sessionKey: number): Observable<LapTime> {
     return this.http.get<LapTime>(`${this.baseUrl}/sessions/${sessionKey}/laptimes/fastest`);
+  }
+
+  getPitStopsBySession(sessionKey: number): Observable<PitStop[]> {
+    return this.http.get<PitStop[]>(`${this.baseUrl}/sessions/${sessionKey}/pitstops`);
+  }
+
+  getRaceControlBySession(sessionKey: number): Observable<RaceControlEvent[]> {
+    return this.http.get<RaceControlEvent[]>(`${this.baseUrl}/sessions/${sessionKey}/racecontrol`);
+  }
+
+  syncSeason(year: number): Observable<SeasonSyncResult> {
+    return this.http.post<SeasonSyncResult>(`${this.baseUrl}/sync/seasons/${year}`, {});
+  }
+
+  syncSession(sessionKey: number): Observable<SessionSyncResult> {
+    return this.http.post<SessionSyncResult>(`${this.baseUrl}/sync/sessions/${sessionKey}`, {});
   }
 
   seedDevData(): Observable<{ message: string }> {

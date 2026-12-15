@@ -5,6 +5,8 @@ export interface DriverStandingRow {
   driverNumber: number;
   driverName: string;
   teamName: string;
+  nameAcronym?: string | null;
+  teamColor?: string | null;
   lapsCompleted: number;
   lastLapNumber: number;
   lastLapMs: number;
@@ -30,6 +32,8 @@ export function buildLeaderboard(laps: LapTime[]): DriverStandingRow[] {
       driverNumber: number;
       driverName: string;
       teamName: string;
+      nameAcronym?: string | null;
+      teamColor?: string | null;
       lapsCompleted: number;
       lastLapNumber: number;
       lastLapMs: number;
@@ -51,6 +55,8 @@ export function buildLeaderboard(laps: LapTime[]): DriverStandingRow[] {
         driverNumber: lap.driverNumber,
         driverName,
         teamName,
+        nameAcronym: lap.driver?.nameAcronym,
+        teamColor: lap.driver?.teamColor,
         lapsCompleted: 1,
         lastLapNumber: lap.lapNumber,
         lastLapMs: lap.lapDurationMs,
@@ -62,6 +68,8 @@ export function buildLeaderboard(laps: LapTime[]): DriverStandingRow[] {
       existing.lapsCompleted += 1;
       if (lap.driver?.fullName) existing.driverName = lap.driver.fullName;
       if (lap.driver?.teamName) existing.teamName = lap.driver.teamName;
+      if (lap.driver?.nameAcronym) existing.nameAcronym = lap.driver.nameAcronym;
+      if (lap.driver?.teamColor) existing.teamColor = lap.driver.teamColor;
 
       if (lap.lapDurationMs < existing.bestLapMs) {
         existing.bestLapMs = lap.lapDurationMs;
@@ -88,6 +96,8 @@ export function buildLeaderboard(laps: LapTime[]): DriverStandingRow[] {
       driverNumber: entry.driverNumber,
       driverName: entry.driverName,
       teamName: entry.teamName,
+      nameAcronym: entry.nameAcronym,
+      teamColor: entry.teamColor,
       lapsCompleted: entry.lapsCompleted,
       lastLapNumber: entry.lastLapNumber,
       lastLapMs: entry.lastLapMs,

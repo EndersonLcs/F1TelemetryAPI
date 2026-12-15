@@ -57,4 +57,26 @@ describe('TelemetryApiService', () => {
     expect(fastestReq.request.method).toBe('GET');
     fastestReq.flush({ id: '1', sessionKey: 9158, driverNumber: 1, lapNumber: 1, lapDurationMs: 71500 });
   });
+
+  it('fetches pit stops, race control events and triggers OpenF1 sync endpoints', () => {
+    service.getPitStopsBySession(9158).subscribe((pits) => expect(pits).toHaveLength(1));
+    const pitReq = httpMock.expectOne(`${API_CONFIG.apiV1Url}/sessions/9158/pitstops`);
+    expect(pitReq.request.method).toBe('GET');
+    pitReq.flush([{ id: 'p1', sessionKey: 9158, driverNumber: 44, lapNumber: 2, pitDurationMs: 21500 }]);
+
+    service.getRaceControlBySession(9158).subscribe((events) => expect(events).toHaveLength(1));
+    const rcReq = httpMock.expectOne(`${API_CONFIG.apiV1Url}/sessions/9158/racecontrol`);
+    expect(rcReq.request.method).toBe('GET');
+    rcReq.flush([{ id: 'e1', sessionKey: 9158, date: '2024-11-01T15:00:00Z', category: 'Flag', message: 'GREEN LIGHT' }]);
+
+    service.syncSeason(2024).subscribe((res) => expect(res.year).toBe(2024));
+    const syncSeasonReq = httpMock.expectOne(`${API_CONFIG.apiV1Url}/sync/seasons/2024`);
+    expect(syncSeasonReq.request.method).toBe('POST');
+    syncSeasonReq.flush({ year: 2024, grandPrixesSynced: 24, sessionsSynced: 120 });
+
+    service.syncSession(9158).subscribe((res) => expect(res.sessionKey).toBe(9158));
+    const syncSessionReq = httpMock.expectOne(`${API_CONFIG.apiV1Url}/sync/sessions/9158`);
+    expect(syncSessionReq.request.method).toBe('POST');
+    syncSessionReq.flush({ sessionKey: 9158, driversSynced: 20, lapsSynced: 500, pitStopsSynced: 10, raceControlEventsSynced: 12 });
+  });
 });

@@ -2,6 +2,8 @@ export interface DriverInfo {
   driverNumber: number;
   fullName: string;
   teamName: string;
+  nameAcronym?: string | null;
+  teamColor?: string | null;
 }
 
 export interface LapTime {

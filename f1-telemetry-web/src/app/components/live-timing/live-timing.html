@@ -60,6 +60,10 @@
             <tr [class.leader-row]="row.position === 1">
               <td class="pos-col">P{{ row.position }}</td>
               <td class="driver-col">
+                <span
+                  class="team-bar"
+                  [style.background-color]="row.teamColor ? '#' + row.teamColor : '#6c6c80'"
+                ></span>
                 <span class="driver-num">#{{ row.driverNumber }}</span>
                 <span class="driver-name">{{ row.driverName }}</span>
               </td>
@@ -114,6 +118,10 @@
           @for (lap of recentFeed(); track lap.id) {
             <tr>
               <td class="driver-col">
+                <span
+                  class="team-bar"
+                  [style.background-color]="lap.driver?.teamColor ? '#' + lap.driver?.teamColor : '#6c6c80'"
+                ></span>
                 <span class="driver-num">#{{ lap.driverNumber }}</span>
                 <span class="driver-name">{{ lap.driver?.fullName || ('Piloto #' + lap.driverNumber) }}</span>
               </td>
