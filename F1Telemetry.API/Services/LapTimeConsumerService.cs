@@ -24,8 +24,8 @@ public class LapTimeConsumerService : BackgroundService
     private IModel? _channel;
     private const string QueueName = "f1_laptimes_queue";
 
-    // Caches em memória: thread-safe e extremamente rápidos
-    private readonly ConcurrentDictionary<int, bool> _knownDrivers = new();
+    // Caches em memória: thread-safe e extremamente rápidos (guardam metadados do piloto para evitar queries repetidas)
+    private readonly ConcurrentDictionary<int, DriverDto> _knownDrivers = new();
     private readonly ConcurrentDictionary<int, bool> _knownSessions = new();
 
     private readonly SemaphoreSlim _semaphore = new(1, 1);
@@ -92,26 +92,34 @@ public class LapTimeConsumerService : BackgroundService
                 using var scope = _serviceProvider.CreateScope();
                 var dbContext = scope.ServiceProvider.GetRequiredService<F1TelemetryDbContext>();
 
-                // 1. Verificação de Piloto
-                if (!_knownDrivers.ContainsKey(lapData.DriverNumber))
+                // 1. Verificação de Piloto (mantendo metadados em cache para enriquecer o broadcast SignalR)
+                if (!_knownDrivers.TryGetValue(lapData.DriverNumber, out var driverDto))
                 {
                     await _semaphore.WaitAsync(stoppingToken);
                     try
                     {
-                        if (!_knownDrivers.ContainsKey(lapData.DriverNumber))
+                        if (!_knownDrivers.TryGetValue(lapData.DriverNumber, out driverDto))
                         {
                             var driver = await dbContext.Drivers.FindAsync(new object[] { lapData.DriverNumber }, stoppingToken);
                             if (driver == null)
                             {
-                                dbContext.Drivers.Add(new Driver
+                                var incomingDriver = lapData.Driver;
+                                driver = new Driver
                                 {
                                     DriverNumber = lapData.DriverNumber,
-                                    FullName = "Piloto " + lapData.DriverNumber,
-                                    TeamName = "Equipe Simulada"
-                                });
+                                    FullName = !string.IsNullOrWhiteSpace(incomingDriver?.FullName)
+                                        ? incomingDriver.FullName
+                                        : "Piloto " + lapData.DriverNumber,
+                                    TeamName = !string.IsNullOrWhiteSpace(incomingDriver?.TeamName)
+                                        ? incomingDriver.TeamName
+                                        : "Equipe Simulada"
+                                };
+                                dbContext.Drivers.Add(driver);
                                 await dbContext.SaveChangesAsync(stoppingToken);
                             }
-                            _knownDrivers.TryAdd(lapData.DriverNumber, true);
+
+                            driverDto = new DriverDto(driver.DriverNumber, driver.FullName, driver.TeamName);
+                            _knownDrivers.TryAdd(lapData.DriverNumber, driverDto);
                         }
                     }
                     finally
@@ -119,6 +127,9 @@ public class LapTimeConsumerService : BackgroundService
                         _semaphore.Release();
                     }
                 }
+
+                // Evita que EF tente reinserir a entidade Driver vinda no payload JSON
+                lapData.Driver = null!;
 
                 // 2. Verificação de Sessão (garantindo a hierarquia Season -> GrandPrix -> Session)
                 if (!_knownSessions.ContainsKey(lapData.SessionKey))
@@ -187,8 +198,12 @@ public class LapTimeConsumerService : BackgroundService
                     _logger.LogWarning(cacheEx, "Falha ao invalidar cache Redis para a sessão {SessionKey}.", lapData.SessionKey);
                 }
 
-                // 5. Envia DTO (sem ciclos de referência) em tempo real via SignalR
-                await _hubContext.Clients.All.SendAsync("ReceiveNewLap", lapData.ToDto(), stoppingToken);
+                // 5. Envia DTO enriquecido com dados do piloto (sem ciclos de referência) via SignalR
+                var lapDto = lapData.ToDto() with { Driver = driverDto };
+                await _hubContext.Clients.All.SendAsync("ReceiveNewLap", lapDto, stoppingToken);
+                await _hubContext.Clients
+                    .Group(F1TelemetryHub.GetSessionGroup(lapData.SessionKey))
+                    .SendAsync("ReceiveSessionLap", lapDto, stoppingToken);
 
                 _channel!.BasicAck(ea.DeliveryTag, multiple: false);
 

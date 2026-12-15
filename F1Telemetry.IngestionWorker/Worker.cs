@@ -9,6 +9,28 @@ public class Worker : BackgroundService
     private readonly ILogger<Worker> _logger;
     private readonly ConnectionFactory _factory;
     private const string QueueName = "f1_laptimes_queue";
+    private const int DefaultSessionKey = 9158;
+
+    private sealed record SimulatedDriver(
+        int Number,
+        string FullName,
+        string TeamName,
+        int BasePaceMs,
+        string Compound);
+
+    private static readonly SimulatedDriver[] SimulatedGrid =
+    {
+        new(1, "Max Verstappen", "Red Bull Racing", 71300, "SOFT"),
+        new(4, "Lando Norris", "McLaren", 71420, "SOFT"),
+        new(16, "Charles Leclerc", "Ferrari", 71500, "MEDIUM"),
+        new(81, "Oscar Piastri", "McLaren", 71580, "SOFT"),
+        new(44, "Lewis Hamilton", "Mercedes", 71650, "MEDIUM"),
+        new(63, "George Russell", "Mercedes", 71720, "MEDIUM"),
+        new(55, "Carlos Sainz", "Ferrari", 71780, "HARD"),
+        new(14, "Fernando Alonso", "Aston Martin", 72050, "MEDIUM"),
+        new(11, "Sergio Perez", "Red Bull Racing", 72120, "HARD"),
+        new(22, "Yuki Tsunoda", "RB", 72350, "SOFT")
+    };
 
     public Worker(ILogger<Worker> logger, IConfiguration configuration)
     {
@@ -19,46 +41,56 @@ public class Worker : BackgroundService
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        // Conecta ao RabbitMQ
         using var connection = _factory.CreateConnection();
         using var channel = connection.CreateModel();
 
-        // Declara a fila (se ela não existir, o RabbitMQ cria)
         channel.QueueDeclare(queue: QueueName, durable: true, exclusive: false, autoDelete: false, arguments: null);
 
-        _logger.LogInformation("Worker de Ingestão iniciado. Conectado ao RabbitMQ.");
+        _logger.LogInformation("Worker de Ingestão iniciado (grid simulado com {Count} pilotos). Conectado ao RabbitMQ.", SimulatedGrid.Length);
 
-        int simulatedLap = 1;
+        var lapByDriver = SimulatedGrid.ToDictionary(d => d.Number, _ => 1);
+        int driverIndex = 0;
 
-        // Loop infinito simulando a corrida em tempo real
         while (!stoppingToken.IsCancellationRequested)
         {
-            // 1. Simula os dados recebidos da pista
+            var driver = SimulatedGrid[driverIndex];
+            int currentLap = lapByDriver[driver.Number];
+
+            // Degradação leve por volta + variação aleatória realista de pista
+            int tireDegradationMs = currentLap * 35;
+            int lapDurationMs = driver.BasePaceMs + tireDegradationMs + Random.Shared.Next(-350, 650);
+
             var newLap = new
             {
-                SessionKey = 9158,
-                DriverNumber = 44,
-                LapNumber = simulatedLap,
-                LapDurationMs = Random.Shared.Next(80000, 85000), // Tempo aleatório entre 1:20 e 1:25
-                TireCompound = "SOFT",
-                TireAge = simulatedLap,
+                SessionKey = DefaultSessionKey,
+                DriverNumber = driver.Number,
+                LapNumber = currentLap,
+                LapDurationMs = (double)lapDurationMs,
+                TireCompound = driver.Compound,
+                TireAge = currentLap,
+                Driver = new
+                {
+                    DriverNumber = driver.Number,
+                    driver.FullName,
+                    driver.TeamName
+                },
                 Timestamp = DateTime.UtcNow
             };
 
-            // 2. Converte para JSON e depois para Bytes (formato exigido pelo RabbitMQ)
             string message = JsonSerializer.Serialize(newLap);
             var body = Encoding.UTF8.GetBytes(message);
 
-            // 3. Publica na fila
             channel.BasicPublish(exchange: "", routingKey: QueueName, basicProperties: null, body: body);
 
-            _logger.LogInformation("Volta {Lap} do Piloto {Driver} enviada para a fila! Tempo: {Time}ms", 
-                newLap.LapNumber, newLap.DriverNumber, newLap.LapDurationMs);
+            _logger.LogInformation(
+                "Volta {Lap} de {Driver} (#{Number}) enviada para a fila! Tempo: {Time}ms ({Compound})",
+                newLap.LapNumber, driver.FullName, driver.Number, newLap.LapDurationMs, newLap.TireCompound);
 
-            simulatedLap++;
+            lapByDriver[driver.Number] = currentLap + 1;
+            driverIndex = (driverIndex + 1) % SimulatedGrid.Length;
 
-            // Aguarda 5 segundos antes de mandar a próxima volta (simulando o tempo de pista)
-            await Task.Delay(5000, stoppingToken);
+            // Publica uma volta a cada 1.5s para dar dinamismo ao Live Timing multi-piloto
+            await Task.Delay(1500, stoppingToken);
         }
     }
 }

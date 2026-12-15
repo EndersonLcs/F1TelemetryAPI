@@ -49,5 +49,22 @@ public class HistoricalControllerTests : IClassFixture<CustomWebApplicationFacto
         sessions.Should().NotBeNull().And.HaveCount(1);
         sessions!.First().SessionKey.Should().Be(9158);
         sessions.First().SessionName.Should().Be("Practice 1");
+
+        // 4. Act & Assert: Consulta de voltas e volta mais rápida da sessão populada
+        int sessionKey = sessions.First().SessionKey;
+        var lapsResponse = await _client.GetAsync($"/api/v1/sessions/{sessionKey}/laptimes");
+        lapsResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var laps = await lapsResponse.Content.ReadFromJsonAsync<List<LapTimeDto>>();
+        laps.Should().NotBeNull().And.HaveCountGreaterThanOrEqualTo(5);
+        laps!.Should().OnlyContain(l => l.Driver != null && !string.IsNullOrWhiteSpace(l.Driver.FullName));
+
+        var fastestResponse = await _client.GetAsync($"/api/v1/sessions/{sessionKey}/laptimes/fastest");
+        fastestResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var fastestLap = await fastestResponse.Content.ReadFromJsonAsync<LapTimeDto>();
+        fastestLap.Should().NotBeNull();
+        fastestLap!.DriverNumber.Should().Be(1);
+        fastestLap.LapDurationMs.Should().Be(71512);
     }
 }
