@@ -1,7 +1,10 @@
 using F1Telemetry.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
+using F1Telemetry.Application.Interfaces;
 using F1Telemetry.Domain.Interfaces;
+using F1Telemetry.Infrastructure.External;
 using F1Telemetry.Infrastructure.Repositories;
+using F1Telemetry.Infrastructure.Services;
 using F1Telemetry.API.Services;
 using System.Text.Json.Serialization;
 
@@ -20,6 +23,17 @@ builder.Services.AddStackExchangeRedisCache(options =>
 
 builder.Services.AddScoped<ILapTimeRepository, LapTimeRepository>();
 builder.Services.AddScoped<IHistoricalRepository, HistoricalRepository>();
+builder.Services.AddScoped<IPitStopRepository, PitStopRepository>();
+builder.Services.AddScoped<IRaceControlRepository, RaceControlRepository>();
+builder.Services.AddScoped<IOpenF1SyncService, OpenF1SyncService>();
+
+var openF1BaseUrl = builder.Configuration["OpenF1:BaseUrl"] ?? "https://api.openf1.org/v1/";
+builder.Services.AddHttpClient<IOpenF1Client, OpenF1Client>(client =>
+{
+    client.BaseAddress = new Uri(openF1BaseUrl.EndsWith('/') ? openF1BaseUrl : openF1BaseUrl + "/");
+    client.Timeout = TimeSpan.FromSeconds(30);
+    client.DefaultRequestHeaders.UserAgent.ParseAdd("F1TelemetryPitWall/1.0");
+});
 
 // Adiciona os controllers e Swagger
 builder.Services.AddControllers()

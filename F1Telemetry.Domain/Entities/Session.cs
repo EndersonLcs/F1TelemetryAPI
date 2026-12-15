@@ -12,4 +12,5 @@ public class Session
     public GrandPrix GrandPrix { get; set; } = null!; // Relacionamento Acima (N:1)
     public ICollection<LapTime> LapTimes { get; set; } = new List<LapTime>(); // Relacionamento Abaixo (1:N)
     public ICollection<PitStop> PitStops { get; set; } = new List<PitStop>();
+    public ICollection<RaceControlEvent> RaceControlEvents { get; set; } = new List<RaceControlEvent>();
 }

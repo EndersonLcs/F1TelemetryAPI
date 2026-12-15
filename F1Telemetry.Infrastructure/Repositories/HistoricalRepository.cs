@@ -58,16 +58,16 @@ public class HistoricalRepository : IHistoricalRepository
 
         var drivers = new[]
         {
-            new Driver { DriverNumber = 1, FullName = "Max Verstappen", TeamName = "Red Bull Racing" },
-            new Driver { DriverNumber = 4, FullName = "Lando Norris", TeamName = "McLaren" },
-            new Driver { DriverNumber = 16, FullName = "Charles Leclerc", TeamName = "Ferrari" },
-            new Driver { DriverNumber = 44, FullName = "Lewis Hamilton", TeamName = "Mercedes" },
-            new Driver { DriverNumber = 81, FullName = "Oscar Piastri", TeamName = "McLaren" },
-            new Driver { DriverNumber = 63, FullName = "George Russell", TeamName = "Mercedes" },
-            new Driver { DriverNumber = 55, FullName = "Carlos Sainz", TeamName = "Ferrari" },
-            new Driver { DriverNumber = 14, FullName = "Fernando Alonso", TeamName = "Aston Martin" },
-            new Driver { DriverNumber = 11, FullName = "Sergio Perez", TeamName = "Red Bull Racing" },
-            new Driver { DriverNumber = 22, FullName = "Yuki Tsunoda", TeamName = "RB" }
+            new Driver { DriverNumber = 1, FullName = "Max Verstappen", TeamName = "Red Bull Racing", NameAcronym = "VER", TeamColor = "3671C6" },
+            new Driver { DriverNumber = 4, FullName = "Lando Norris", TeamName = "McLaren", NameAcronym = "NOR", TeamColor = "FF8000" },
+            new Driver { DriverNumber = 16, FullName = "Charles Leclerc", TeamName = "Ferrari", NameAcronym = "LEC", TeamColor = "E80020" },
+            new Driver { DriverNumber = 44, FullName = "Lewis Hamilton", TeamName = "Mercedes", NameAcronym = "HAM", TeamColor = "27F4D2" },
+            new Driver { DriverNumber = 81, FullName = "Oscar Piastri", TeamName = "McLaren", NameAcronym = "PIA", TeamColor = "FF8000" },
+            new Driver { DriverNumber = 63, FullName = "George Russell", TeamName = "Mercedes", NameAcronym = "RUS", TeamColor = "27F4D2" },
+            new Driver { DriverNumber = 55, FullName = "Carlos Sainz", TeamName = "Ferrari", NameAcronym = "SAI", TeamColor = "E80020" },
+            new Driver { DriverNumber = 14, FullName = "Fernando Alonso", TeamName = "Aston Martin", NameAcronym = "ALO", TeamColor = "229971" },
+            new Driver { DriverNumber = 11, FullName = "Sergio Perez", TeamName = "Red Bull Racing", NameAcronym = "PER", TeamColor = "3671C6" },
+            new Driver { DriverNumber = 22, FullName = "Yuki Tsunoda", TeamName = "RB", NameAcronym = "TSU", TeamColor = "6692FF" }
         };
 
         var sampleLaps = new[]
@@ -84,11 +84,27 @@ public class HistoricalRepository : IHistoricalRepository
             new LapTime { Id = Guid.NewGuid(), SessionKey = 9158, DriverNumber = 63, LapNumber = 1, LapDurationMs = 72480, TireCompound = "HARD", TireAge = 4 }
         };
 
+        var samplePitStops = new[]
+        {
+            new PitStop { Id = Guid.NewGuid(), SessionKey = 9158, DriverNumber = 44, LapNumber = 2, PitDurationMs = 21450 },
+            new PitStop { Id = Guid.NewGuid(), SessionKey = 9158, DriverNumber = 16, LapNumber = 2, PitDurationMs = 22120 }
+        };
+
+        var now = DateTime.UtcNow;
+        var sampleRaceControl = new[]
+        {
+            new RaceControlEvent { Id = Guid.NewGuid(), SessionKey = 9158, Date = now.AddMinutes(-15), LapNumber = 1, Category = "Flag", Flag = "GREEN", Scope = "Track", Message = "GREEN LIGHT - PIT EXIT OPEN" },
+            new RaceControlEvent { Id = Guid.NewGuid(), SessionKey = 9158, Date = now.AddMinutes(-8), LapNumber = 2, Category = "Flag", Flag = "YELLOW", Scope = "Sector", Message = "YELLOW IN TRACK SECTOR 2" },
+            new RaceControlEvent { Id = Guid.NewGuid(), SessionKey = 9158, Date = now.AddMinutes(-7), LapNumber = 2, Category = "Flag", Flag = "CLEAR", Scope = "Sector", Message = "CLEAR IN TRACK SECTOR 2" }
+        };
+
         _context.Seasons.Add(season);
         _context.GrandPrixes.Add(gp);
         _context.Sessions.Add(session);
         _context.Drivers.AddRange(drivers);
         _context.LapTimes.AddRange(sampleLaps);
+        _context.PitStops.AddRange(samplePitStops);
+        _context.RaceControlEvents.AddRange(sampleRaceControl);
 
         await _context.SaveChangesAsync();
         return true;

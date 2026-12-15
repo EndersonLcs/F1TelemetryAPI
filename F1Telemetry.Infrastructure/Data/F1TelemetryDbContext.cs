@@ -14,6 +14,7 @@ public class F1TelemetryDbContext : DbContext
     public DbSet<Driver> Drivers { get; set; }
     public DbSet<LapTime> LapTimes { get; set; }
     public DbSet<PitStop> PitStops { get; set; }
+    public DbSet<RaceControlEvent> RaceControlEvents { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -64,5 +65,15 @@ public class F1TelemetryDbContext : DbContext
             .HasOne(p => p.Session)
             .WithMany(s => s.PitStops)
             .HasForeignKey(p => p.SessionKey);
+
+        // Relacionamento e índice para RaceControlEvent
+        modelBuilder.Entity<RaceControlEvent>()
+            .HasOne(r => r.Session)
+            .WithMany(s => s.RaceControlEvents)
+            .HasForeignKey(r => r.SessionKey)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<RaceControlEvent>()
+            .HasIndex(r => new { r.SessionKey, r.Date });
     }
 }

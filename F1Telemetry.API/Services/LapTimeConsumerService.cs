@@ -112,13 +112,15 @@ public class LapTimeConsumerService : BackgroundService
                                         : "Piloto " + lapData.DriverNumber,
                                     TeamName = !string.IsNullOrWhiteSpace(incomingDriver?.TeamName)
                                         ? incomingDriver.TeamName
-                                        : "Equipe Simulada"
+                                        : "Equipe Simulada",
+                                    NameAcronym = incomingDriver?.NameAcronym,
+                                    TeamColor = incomingDriver?.TeamColor
                                 };
                                 dbContext.Drivers.Add(driver);
                                 await dbContext.SaveChangesAsync(stoppingToken);
                             }
 
-                            driverDto = new DriverDto(driver.DriverNumber, driver.FullName, driver.TeamName);
+                            driverDto = driver.ToDto();
                             _knownDrivers.TryAdd(lapData.DriverNumber, driverDto);
                         }
                     }

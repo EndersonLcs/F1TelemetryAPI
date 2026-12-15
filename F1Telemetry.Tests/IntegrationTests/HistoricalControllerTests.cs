@@ -66,5 +66,17 @@ public class HistoricalControllerTests : IClassFixture<CustomWebApplicationFacto
         fastestLap.Should().NotBeNull();
         fastestLap!.DriverNumber.Should().Be(1);
         fastestLap.LapDurationMs.Should().Be(71512);
+        fastestLap.Driver!.NameAcronym.Should().Be("VER");
+
+        // 5. Act & Assert: Pit Stops e Direção de Prova da sessão
+        var pitStopsResponse = await _client.GetAsync($"/api/v1/sessions/{sessionKey}/pitstops");
+        pitStopsResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+        var pitStops = await pitStopsResponse.Content.ReadFromJsonAsync<List<PitStopDto>>();
+        pitStops.Should().NotBeNull().And.HaveCount(2);
+
+        var raceControlResponse = await _client.GetAsync($"/api/v1/sessions/{sessionKey}/racecontrol");
+        raceControlResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+        var raceControlEvents = await raceControlResponse.Content.ReadFromJsonAsync<List<RaceControlEventDto>>();
+        raceControlEvents.Should().NotBeNull().And.HaveCount(3);
     }
 }

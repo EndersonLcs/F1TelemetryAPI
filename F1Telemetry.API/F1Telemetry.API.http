@@ -20,3 +20,20 @@ Accept: application/json
 GET {{F1Telemetry.API_HostAddress}}/api/v1/sessions/9158/laptimes/fastest
 Accept: application/json
 
+### Listar pit stops de uma sessão (SessionKey 9158)
+GET {{F1Telemetry.API_HostAddress}}/api/v1/sessions/9158/pitstops
+Accept: application/json
+
+### Listar eventos de direção de prova de uma sessão (SessionKey 9158)
+GET {{F1Telemetry.API_HostAddress}}/api/v1/sessions/9158/racecontrol
+Accept: application/json
+
+### Sincronizar temporada real da OpenF1 (ex: 2024)
+POST {{F1Telemetry.API_HostAddress}}/api/v1/sync/seasons/2024
+Accept: application/json
+
+### Sincronizar telemetria real de uma sessão da OpenF1 (ex: 9158)
+POST {{F1Telemetry.API_HostAddress}}/api/v1/sync/sessions/9158
+Accept: application/json
+
+

@@ -15,21 +15,23 @@ public class Worker : BackgroundService
         int Number,
         string FullName,
         string TeamName,
+        string NameAcronym,
+        string TeamColor,
         int BasePaceMs,
         string Compound);
 
     private static readonly SimulatedDriver[] SimulatedGrid =
     {
-        new(1, "Max Verstappen", "Red Bull Racing", 71300, "SOFT"),
-        new(4, "Lando Norris", "McLaren", 71420, "SOFT"),
-        new(16, "Charles Leclerc", "Ferrari", 71500, "MEDIUM"),
-        new(81, "Oscar Piastri", "McLaren", 71580, "SOFT"),
-        new(44, "Lewis Hamilton", "Mercedes", 71650, "MEDIUM"),
-        new(63, "George Russell", "Mercedes", 71720, "MEDIUM"),
-        new(55, "Carlos Sainz", "Ferrari", 71780, "HARD"),
-        new(14, "Fernando Alonso", "Aston Martin", 72050, "MEDIUM"),
-        new(11, "Sergio Perez", "Red Bull Racing", 72120, "HARD"),
-        new(22, "Yuki Tsunoda", "RB", 72350, "SOFT")
+        new(1, "Max Verstappen", "Red Bull Racing", "VER", "3671C6", 71300, "SOFT"),
+        new(4, "Lando Norris", "McLaren", "NOR", "FF8000", 71420, "SOFT"),
+        new(16, "Charles Leclerc", "Ferrari", "LEC", "E80020", 71500, "MEDIUM"),
+        new(81, "Oscar Piastri", "McLaren", "PIA", "FF8000", 71580, "SOFT"),
+        new(44, "Lewis Hamilton", "Mercedes", "HAM", "27F4D2", 71650, "MEDIUM"),
+        new(63, "George Russell", "Mercedes", "RUS", "27F4D2", 71720, "MEDIUM"),
+        new(55, "Carlos Sainz", "Ferrari", "SAI", "E80020", 71780, "HARD"),
+        new(14, "Fernando Alonso", "Aston Martin", "ALO", "229971", 72050, "MEDIUM"),
+        new(11, "Sergio Perez", "Red Bull Racing", "PER", "3671C6", 72120, "HARD"),
+        new(22, "Yuki Tsunoda", "RB", "TSU", "6692FF", 72350, "SOFT")
     };
 
     public Worker(ILogger<Worker> logger, IConfiguration configuration)
@@ -72,7 +74,9 @@ public class Worker : BackgroundService
                 {
                     DriverNumber = driver.Number,
                     driver.FullName,
-                    driver.TeamName
+                    driver.TeamName,
+                    driver.NameAcronym,
+                    driver.TeamColor
                 },
                 Timestamp = DateTime.UtcNow
             };

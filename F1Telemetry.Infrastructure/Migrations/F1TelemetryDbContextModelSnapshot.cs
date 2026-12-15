@@ -34,6 +34,12 @@ namespace F1Telemetry.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("NameAcronym")
+                        .HasColumnType("text");
+
+                    b.Property<string>("TeamColor")
+                        .HasColumnType("text");
+
                     b.Property<string>("TeamName")
                         .IsRequired()
                         .HasColumnType("text");
@@ -132,6 +138,45 @@ namespace F1Telemetry.Infrastructure.Migrations
                     b.ToTable("PitStops");
                 });
 
+            modelBuilder.Entity("F1Telemetry.Domain.Entities.RaceControlEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("Date")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("DriverNumber")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Flag")
+                        .HasColumnType("text");
+
+                    b.Property<int?>("LapNumber")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Scope")
+                        .HasColumnType("text");
+
+                    b.Property<int>("SessionKey")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SessionKey", "Date");
+
+                    b.ToTable("RaceControlEvents");
+                });
+
             modelBuilder.Entity("F1Telemetry.Domain.Entities.Season", b =>
                 {
                     b.Property<int>("Year")
@@ -219,6 +264,17 @@ namespace F1Telemetry.Infrastructure.Migrations
                     b.Navigation("Session");
                 });
 
+            modelBuilder.Entity("F1Telemetry.Domain.Entities.RaceControlEvent", b =>
+                {
+                    b.HasOne("F1Telemetry.Domain.Entities.Session", "Session")
+                        .WithMany("RaceControlEvents")
+                        .HasForeignKey("SessionKey")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Session");
+                });
+
             modelBuilder.Entity("F1Telemetry.Domain.Entities.Session", b =>
                 {
                     b.HasOne("F1Telemetry.Domain.Entities.GrandPrix", "GrandPrix")
@@ -252,6 +308,8 @@ namespace F1Telemetry.Infrastructure.Migrations
                     b.Navigation("LapTimes");
 
                     b.Navigation("PitStops");
+
+                    b.Navigation("RaceControlEvents");
                 });
 #pragma warning restore 612, 618
         }
